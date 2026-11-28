@@ -49,10 +49,7 @@ pub fn decode_spectrum(
 
     let h = r.get(8);
     let m = [(h >> 6) & 3, (h >> 4) & 3, (h >> 2) & 3];
-    if !(m[0] == 0 || m[0] == 2)
-        || !(m[1] == 0 || m[1] == 2)
-        || !(m[2] == 0 || m[2] == 3)
-    {
+    if !(m[0] == 0 || m[0] == 2) || !(m[1] == 0 || m[1] == 2) || !(m[2] == 0 || m[2] == 3) {
         return Err(DecodeError::InvalidTransformMode);
     }
     let modes = [2 - m[0], 2 - m[1], 3 - m[2]];

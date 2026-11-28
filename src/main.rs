@@ -8,6 +8,8 @@
 //! `<output>` may be `-` to stream the decoded bytes to stdout (stdout carries
 //! only audio; diagnostics go to stderr), which keeps the tool pipe-friendly.
 
+#![allow(clippy::needless_range_loop, clippy::manual_is_multiple_of)]
+
 use atrac_decoder::atrac1::Atrac1;
 use atrac_decoder::atrac3::{ea3, Atrac3};
 use std::fs;
@@ -138,11 +140,13 @@ fn parse_riff_atrac3(raw: &[u8]) -> Result<(usize, usize, usize), String> {
     let mut data: Option<(usize, usize)> = None;
     while pos + 8 <= raw.len() {
         let id = &raw[pos..pos + 4];
-        let sz = u32::from_le_bytes([raw[pos + 4], raw[pos + 5], raw[pos + 6], raw[pos + 7]]) as usize;
+        let sz =
+            u32::from_le_bytes([raw[pos + 4], raw[pos + 5], raw[pos + 6], raw[pos + 7]]) as usize;
         let body = pos + 8;
         if id == b"fmt " && body + 14 <= raw.len() {
             tag = u16::from_le_bytes([raw[body], raw[body + 1]]);
-            frame = u16::from_le_bytes([raw[body + 12], raw[body + 13]]) as usize; // nBlockAlign
+            frame = u16::from_le_bytes([raw[body + 12], raw[body + 13]]) as usize;
+            // nBlockAlign
         }
         if id == b"data" {
             data = Some((body, sz));

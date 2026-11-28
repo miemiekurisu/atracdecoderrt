@@ -3,8 +3,8 @@
 pub(crate) mod data;
 mod imdct;
 mod pcm;
-mod spectrum;
 mod qmf;
+mod spectrum;
 
 pub use pcm::f32_to_s16;
 
@@ -95,7 +95,11 @@ impl Atrac1 {
 
     /// Decode a whole payload of concatenated frames, optionally flushing with
     /// one trailing zero frame (the reference's explicit tail policy).
-    pub fn decode(&mut self, payload: &[u8], append_zero_tail: bool) -> Result<Vec<u8>, DecodeError> {
+    pub fn decode(
+        &mut self,
+        payload: &[u8],
+        append_zero_tail: bool,
+    ) -> Result<Vec<u8>, DecodeError> {
         if payload.len() % self.frame_bytes != 0 {
             return Err(DecodeError::FrameLength);
         }

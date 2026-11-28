@@ -2,7 +2,13 @@
 
 /// One poly-phase synthesis stage. `work` is a persistent state window of
 /// length `2*m + 46`; `a`/`b` are the `m`-sample band inputs.
-fn qmf_stage(a: &[f32], b: &[f32], work: &mut [f32], coeff0: &[f32; 24], coeff1: &[f32; 24]) -> Vec<f32> {
+fn qmf_stage(
+    a: &[f32],
+    b: &[f32],
+    work: &mut [f32],
+    coeff0: &[f32; 24],
+    coeff1: &[f32; 24],
+) -> Vec<f32> {
     let m = a.len();
     debug_assert_eq!(work.len(), 2 * m + 46);
 
@@ -40,7 +46,12 @@ fn qmf_stage(a: &[f32], b: &[f32], work: &mut [f32], coeff0: &[f32; 24], coeff1:
 /// Two-stage synthesis: combine the three bands into 512 interleaved samples.
 ///
 /// `state` is the persistent per-channel QMF memory (length `0x11d4/4 = 1141`).
-pub fn synthesis(bands: &[Vec<f32>; 3], state: &mut [f32], coeff0: &[f32; 24], coeff1: &[f32; 24]) -> Vec<f32> {
+pub fn synthesis(
+    bands: &[Vec<f32>; 3],
+    state: &mut [f32],
+    coeff0: &[f32; 24],
+    coeff1: &[f32; 24],
+) -> Vec<f32> {
     let temp = {
         let work = &mut state[559..861];
         qmf_stage(&bands[0], &bands[1], work, coeff0, coeff1)

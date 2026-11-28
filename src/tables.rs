@@ -39,7 +39,9 @@ fn imdct_off(addr: usize) -> usize {
 }
 fn imdct_f(addr: usize, n: usize) -> Vec<f64> {
     let base = imdct_off(addr) / 4;
-    (0..n).map(|i| f32::from_bits(IMDCT[base + i]) as f64).collect()
+    (0..n)
+        .map(|i| f32::from_bits(IMDCT[base + i]) as f64)
+        .collect()
 }
 fn imdct_u(addr: usize, n: usize) -> Vec<u32> {
     let base = imdct_off(addr) / 4;

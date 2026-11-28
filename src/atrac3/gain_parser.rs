@@ -72,7 +72,11 @@ pub fn channel_data(frame: &[u8], lp4: bool, channel: usize) -> Result<Vec<u8>, 
     Ok(source_window(frame, lp4, channel)?.data)
 }
 
-pub fn parse_gain_fields(frame: &[u8], lp4: bool, channel: usize) -> Result<GainFields, DecodeError> {
+pub fn parse_gain_fields(
+    frame: &[u8],
+    lp4: bool,
+    channel: usize,
+) -> Result<GainFields, DecodeError> {
     let sw = source_window(frame, lp4, channel)?;
     let data = &sw.data;
     let mut bit = sw.bit;

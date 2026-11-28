@@ -58,7 +58,11 @@ pub fn scatter_overlap(src: &[f32; 512]) -> [f32; 512] {
 }
 
 /// Zero the bands at/above `bands` in the overlap (rows) and lanes (columns).
-pub fn clear_unused(overlap: &[f32; 512], lanes: &[f32; 1024], bands: usize) -> ([f32; 512], [f32; 1024]) {
+pub fn clear_unused(
+    overlap: &[f32; 512],
+    lanes: &[f32; 1024],
+    bands: usize,
+) -> ([f32; 512], [f32; 1024]) {
     let mut o = *overlap;
     let mut x = *lanes;
     for b in bands..4 {

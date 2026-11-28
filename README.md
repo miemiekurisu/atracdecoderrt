@@ -1,5 +1,7 @@
 # atrac_decoder (Rust)
 
+**English** | [中文](README.zh-CN.md)
+
 A self-contained Rust decoder for three legacy transform-audio profiles:
 
 | Profile | Family  | Frame bytes | Notes |
@@ -84,3 +86,10 @@ src/
   atrac3/   LP2/LP4: container, entropy, FFT, post-rotate, gain,
             joint stereo, synthesis QMF, PCM, DSP controller, data
 ```
+
+## License
+
+Copyright (c) 2026 Kurisu Chan.
+
+Licensed under the GNU General Public License v3.0 or later
+([GPL-3.0-or-later](LICENSE)).

@@ -42,7 +42,11 @@ impl SpectralDecoder {
             previous_bands: [0, 0],
             previous_meta: pm,
             qmf: SynthesisState::new(),
-            js: if lp4 { Some(JointStereoState::new()) } else { None },
+            js: if lp4 {
+                Some(JointStereoState::new())
+            } else {
+                None
+            },
             frame_count: 0,
         }
     }
@@ -77,7 +81,12 @@ impl SpectralDecoder {
             stack[512..].copy_from_slice(&fft);
             let (new, lanes) = postrotate(&stack, &g, &t.rot_order, &t.rot_coeff);
 
-            let gain = apply_gain_native(&lanes, &self.previous_meta[ch], &t.gain_levels, &t.gain_interp)?;
+            let gain = apply_gain_native(
+                &lanes,
+                &self.previous_meta[ch],
+                &t.gain_levels,
+                &t.gain_interp,
+            )?;
             let (overlap, cleared) = clear_unused(&scatter_overlap(&new), &gain, active);
             self.overlap[ch] = overlap;
             self.previous_bands[ch] = cur;

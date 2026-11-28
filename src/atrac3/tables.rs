@@ -65,7 +65,13 @@ pub struct At3Tables {
 impl At3Tables {
     pub fn load() -> At3Tables {
         let desc: Vec<[u32; 3]> = (0..14)
-            .map(|i| [DESCRIPTORS[i * 5], DESCRIPTORS[i * 5 + 1], DESCRIPTORS[i * 5 + 2]])
+            .map(|i| {
+                [
+                    DESCRIPTORS[i * 5],
+                    DESCRIPTORS[i * 5 + 1],
+                    DESCRIPTORS[i * 5 + 2],
+                ]
+            })
             .collect();
         let (values, lengths) = build_vlc();
 

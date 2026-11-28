@@ -73,14 +73,29 @@ impl Ent<'_> {
 
     fn coeff(&mut self, mode: u32, sel: usize, scale_idx: u32, lo: usize, hi: usize) {
         let scale = self.t.scale[scale_idx as usize];
-        match coefficients(self.data, self.pos, mode, sel, scale, lo, hi, &mut self.out, self.t) {
+        match coefficients(
+            self.data,
+            self.pos,
+            mode,
+            sel,
+            scale,
+            lo,
+            hi,
+            &mut self.out,
+            self.t,
+        ) {
             Ok((p, _)) => self.pos = p,
             Err(_) => self.rejected = true, // cursor not committed
         }
     }
 
     /// Tonal-component pass. `Err(())` marks a reserved/invalid tonal field.
-    fn decode_tonal(&mut self, tones: u32, band_header: u32, mut extent: usize) -> Result<usize, ()> {
+    fn decode_tonal(
+        &mut self,
+        tones: u32,
+        band_header: u32,
+        mut extent: usize,
+    ) -> Result<usize, ()> {
         if tones == 0 {
             return Ok(extent);
         }
@@ -163,7 +178,13 @@ pub fn decode_spectrum(
     for i in 0..groups {
         let s = selectors[i];
         if s >= 0 {
-            e.coeff(mode, s as usize, scales[i].unwrap(), GROUP_BOUNDARIES[i], GROUP_BOUNDARIES[i + 1]);
+            e.coeff(
+                mode,
+                s as usize,
+                scales[i].unwrap(),
+                GROUP_BOUNDARIES[i],
+                GROUP_BOUNDARIES[i + 1],
+            );
         }
     }
     let regular_extent = GROUP_BOUNDARIES[groups];
