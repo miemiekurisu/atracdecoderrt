@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- CLI: when streaming WAV to stdout (`output -`), emit the WAV header before
+  decoding by predicting the exact PCM length from the input framing, so a
+  piped consumer (e.g. the foobar2000 command-line decoder) can read the track
+  duration without waiting for a full decode. Falls back to decode-first when
+  the length can't be derived; stdout output stays byte-identical to file
+  output for every supported container.
+
 ## 0.1.0
 
 Initial release.

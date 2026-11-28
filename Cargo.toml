@@ -1,6 +1,6 @@
 [package]
 name = "atrac_decoder"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.70"
 description = "Independent ATRAC1 (SP) and ATRAC3 (LP2/LP4) transform-audio decoder, 1:1 numeric port"
