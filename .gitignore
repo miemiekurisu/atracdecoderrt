@@ -1,0 +1,6 @@
+# Rust build output
+/target
+
+# Scratch workspace: generated artifacts, the frozen reference decoder,
+# audit vectors, and test audio — not part of the crate.
+/_tmp

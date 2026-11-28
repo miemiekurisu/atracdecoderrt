@@ -1,0 +1,17 @@
+[package]
+name = "atrac_decoder"
+version = "0.1.0"
+edition = "2021"
+description = "Independent ATRAC1 (SP) and ATRAC3 (LP2/LP4) transform-audio decoder, 1:1 numeric port"
+license = "MIT"
+
+[lib]
+name = "atrac_decoder"
+path = "src/lib.rs"
+
+[[bin]]
+name = "atrac"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
