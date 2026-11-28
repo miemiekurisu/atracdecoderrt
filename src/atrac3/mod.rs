@@ -2,6 +2,7 @@
 
 pub mod bits;
 pub mod consts;
+pub(crate) mod data;
 pub mod ea3;
 pub mod entropy;
 pub mod fft;

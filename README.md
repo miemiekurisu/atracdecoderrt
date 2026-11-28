@@ -10,10 +10,15 @@ A self-contained Rust decoder for three legacy transform-audio profiles:
 
 This is a **1:1 numeric port** of a frozen reference decoder. Every
 floating-point operation reproduces the exact precision (`f32`/`f64`) and
-ordering of the reference, and all coefficient tables are shipped as raw
-little-endian binary assets (`tables/`) or exact IEEE-754 bit-pattern constants
-(`src/atrac3/consts.rs`). As a result the decoded PCM is **bit-identical** to
-the reference on valid streams. There are no third-party dependencies.
+ordering of the reference. Coefficient tables are produced three ways, each
+verified bit-identical to the reference: closed-form generators where a simple
+formula exists (`src/gen.rs` — e.g. `scale[i] = 2^((i-15)/3)`, gain ramps, and
+the VLC lookup tables rebuilt from a compact codebook), exact IEEE-754
+bit-pattern constants for the DSP kernels (`src/atrac3/consts.rs`), and compact
+in-source numeric arrays for the genuinely-extracted twiddle/permutation data
+(`src/atrac1/data.rs`, `src/atrac3/data.rs`). No binary assets, no third-party
+dependencies. The decoded PCM is **bit-identical** to the reference on valid
+streams.
 
 ## Build
 
@@ -74,8 +79,8 @@ streams, and the `SP` path matches an independent reference decoder bit-exactly.
 
 ```
 src/
-  atrac1/   SP: spectrum dequant, inverse transform, synthesis QMF, PCM
+  gen.rs    closed-form table generators (verified bit-exact)
+  atrac1/   SP: spectrum dequant, inverse transform, synthesis QMF, PCM, data
   atrac3/   LP2/LP4: container, entropy, FFT, post-rotate, gain,
-            joint stereo, synthesis QMF, PCM, DSP controller
-  tables/   raw little-endian coefficient assets
+            joint stereo, synthesis QMF, PCM, DSP controller, data
 ```

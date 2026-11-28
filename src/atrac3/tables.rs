@@ -1,15 +1,9 @@
-//! ATRAC3 coefficient tables: binary VLC/quant assets plus embedded constants.
+//! ATRAC3 coefficient tables: closed-form generators, embedded DSP constants,
+//! and a compact extracted codebook that the VLC lookup tables are rebuilt from.
 
 use crate::atrac3::consts;
-use crate::util::{slice_f32, slice_u32};
-
-static AT3_DESCRIPTORS: &[u8] = include_bytes!("../../tables/at3_descriptors.bin");
-static AT3_VLC_VALUES: &[u8] = include_bytes!("../../tables/at3_vlc_values.bin");
-static AT3_VLC_LENGTHS: &[u8] = include_bytes!("../../tables/at3_vlc_lengths.bin");
-static AT3_QUANT: &[u8] = include_bytes!("../../tables/at3_quant.bin");
-static AT3_SCALE: &[u8] = include_bytes!("../../tables/at3_scale.bin");
-static AT3_GAIN_LEVELS: &[u8] = include_bytes!("../../tables/at3_gain_levels.bin");
-static AT3_GAIN_INTERP: &[u8] = include_bytes!("../../tables/at3_gain_interp.bin");
+use crate::atrac3::data::{DESCRIPTORS, QUANT, VLC_CODE, VLC_LEN, VLC_NSYM, VLC_OFF, VLC_WIDTH};
+use crate::gen;
 
 fn f32_arr<const N: usize>(bits: &[u32; N]) -> [f32; N] {
     let mut out = [0f32; N];
@@ -17,6 +11,33 @@ fn f32_arr<const N: usize>(bits: &[u32; N]) -> [f32; N] {
         out[i] = f32::from_bits(bits[i]);
     }
     out
+}
+
+/// Rebuild the 14 VLC decode tables from the compact per-symbol codebook.
+///
+/// Returns `(values[14*1024], lengths[14*256])`. Each prefix maps to its symbol
+/// (0..n-1); prefixes with no codeword get the reject marker 255; the unused
+/// tail past `2^width` stays zero — exactly the reference layout.
+fn build_vlc() -> (Vec<u32>, Vec<u32>) {
+    let mut values = vec![0u32; 14 * 1024];
+    let mut lengths = vec![0u32; 14 * 256];
+    for idx in 0..14 {
+        let w = VLC_WIDTH[idx] as usize;
+        for p in 0..(1usize << w) {
+            values[idx * 1024 + p] = 255;
+        }
+        let off = VLC_OFF[idx] as usize;
+        for s in 0..VLC_NSYM[idx] as usize {
+            let ln = VLC_LEN[off + s] as usize;
+            let shift = w - ln;
+            let base = (VLC_CODE[off + s] as usize) << shift;
+            for x in 0..(1usize << shift) {
+                values[idx * 1024 + base + x] = s as u32;
+            }
+            lengths[idx * 256 + s] = ln as u32;
+        }
+    }
+    (values, lengths)
 }
 
 /// All constant tables consumed by the LP2/LP4 decode chain.
@@ -44,14 +65,9 @@ pub struct At3Tables {
 impl At3Tables {
     pub fn load() -> At3Tables {
         let desc: Vec<[u32; 3]> = (0..14)
-            .map(|i| {
-                [
-                    crate::util::rd_u32(AT3_DESCRIPTORS, (i * 5) * 4),
-                    crate::util::rd_u32(AT3_DESCRIPTORS, (i * 5 + 1) * 4),
-                    crate::util::rd_u32(AT3_DESCRIPTORS, (i * 5 + 2) * 4),
-                ]
-            })
+            .map(|i| [DESCRIPTORS[i * 5], DESCRIPTORS[i * 5 + 1], DESCRIPTORS[i * 5 + 2]])
             .collect();
+        let (values, lengths) = build_vlc();
 
         let qmf_flat = f32_arr(&consts::QMF_COEFF_BITS);
         let mut qmf_coeff = [[0f32; 4]; 72];
@@ -71,12 +87,12 @@ impl At3Tables {
 
         At3Tables {
             desc,
-            values: slice_u32(AT3_VLC_VALUES, 0, 14 * 1024),
-            lengths: slice_u32(AT3_VLC_LENGTHS, 0, 14 * 256),
-            quant: slice_f32(AT3_QUANT, 0, 7 * 257),
-            scale: slice_f32(AT3_SCALE, 0, 64),
-            gain_levels: slice_f32(AT3_GAIN_LEVELS, 0, 16).try_into().unwrap(),
-            gain_interp: slice_f32(AT3_GAIN_INTERP, 0, 8).try_into().unwrap(),
+            values,
+            lengths,
+            quant: QUANT.iter().map(|&b| f32::from_bits(b)).collect(),
+            scale: gen::scale_table().to_vec(),
+            gain_levels: gen::gain_levels(),
+            gain_interp: gen::gain_interp(),
             qmf_coeff,
             qmf_shuffle,
             fft_coeff: f32_arr(&consts::FFT_COEFF_BITS),

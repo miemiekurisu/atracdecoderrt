@@ -1,5 +1,6 @@
 //! SP (ATRAC1-family) streaming decoder.
 
+pub(crate) mod data;
 mod imdct;
 mod pcm;
 mod spectrum;
