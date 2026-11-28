@@ -166,52 +166,125 @@ fn parse_riff_atrac3(raw: &[u8]) -> Result<(usize, usize, usize), String> {
     Ok((off, whole, frame))
 }
 
-fn run() -> Result<(), String> {
-    let args = parse_args();
-    let raw = fs::read(&args.input).map_err(|e| e.to_string())?;
-
-    let mut emit_wav = args.wav;
-    let (pcm, out_ch) = match args.mode.as_str() {
+/// Decode `raw` per the selected mode, returning interleaved PCM and channels.
+fn decode_dispatch(raw: &[u8], args: &Args) -> Result<(Vec<u8>, usize), String> {
+    match args.mode.as_str() {
         "sp" => {
             let mut dec = Atrac1::new(args.in_ch, args.out_ch);
             let pcm = dec
-                .decode(&raw, args.sp_tail_zero)
+                .decode(raw, args.sp_tail_zero)
                 .map_err(|e| e.to_string())?;
-            (pcm, args.out_ch)
+            Ok((pcm, args.out_ch))
         }
         "lp2" | "lp4" => {
             let (payload, lp4) = if args.format == "oma" {
-                let info = ea3::parse_ea3_header(&raw, raw.len()).map_err(|e| e.to_string())?;
+                let info = ea3::parse_ea3_header(raw, raw.len()).map_err(|e| e.to_string())?;
                 if args.mode == "lp2" && info.lp4 || args.mode == "lp4" && !info.lp4 {
                     return Err("EA3 mode mismatch".into());
                 }
                 (raw[info.header_bytes..].to_vec(), info.lp4)
             } else {
-                (raw, args.mode == "lp4")
+                (raw.to_vec(), args.mode == "lp4")
             };
             let mut dec = Atrac3::new(lp4);
             let pcm = dec.decode_payload(&payload).map_err(|e| e.to_string())?;
-            (pcm, 2)
+            Ok((pcm, 2))
         }
         // `auto` detects the container from the file itself (AEA -> SP,
-        // EA3/OMA -> LP2/LP4) and always emits WAV, so a player can use one
-        // command for every supported file.
-        "auto" => {
-            emit_wav = true;
-            decode_auto(&raw)?
-        }
-        other => return Err(format!("unknown mode: {other}")),
-    };
+        // EA3/OMA/RIFF -> LP2/LP4) and always emits WAV.
+        "auto" => decode_auto(raw),
+        other => Err(format!("unknown mode: {other}")),
+    }
+}
 
+/// Predict the exact decoded PCM byte length and channel count from the input
+/// framing alone, without decoding, so the WAV header (hence the duration) can
+/// be emitted up front. Returns `None` when the length can't be derived cheaply
+/// (the caller then falls back to decoding first).
+fn predict_pcm_len(raw: &[u8], args: &Args) -> Option<(usize, usize)> {
+    // ATRAC3: N frames -> (N-1) emitted frames (one-frame startup delay), stereo.
+    let at3 = |n: usize| n.saturating_sub(1) * 1024 * 2 * 2;
+    match args.mode.as_str() {
+        "sp" => {
+            let fb = 212 * args.in_ch;
+            if fb == 0 || raw.len() % fb != 0 {
+                return None;
+            }
+            let processed = raw.len() / fb + usize::from(args.sp_tail_zero);
+            Some((
+                processed.saturating_sub(1) * 512 * args.out_ch * 2,
+                args.out_ch,
+            ))
+        }
+        "lp2" | "lp4" => {
+            let n = if args.format == "oma" {
+                ea3::parse_ea3_header(raw, raw.len()).ok()?.frame_count
+            } else {
+                let fb = if args.mode == "lp4" { 192 } else { 384 };
+                if raw.len() % fb != 0 {
+                    return None;
+                }
+                raw.len() / fb
+            };
+            Some((at3(n), 2))
+        }
+        "auto" => {
+            if raw.starts_with(b"EA3\x01") {
+                Some((
+                    at3(ea3::parse_ea3_header(raw, raw.len()).ok()?.frame_count),
+                    2,
+                ))
+            } else if raw.starts_with(b"RIFF") && raw.len() >= 12 && &raw[8..12] == b"WAVE" {
+                let (_off, whole, frame) = parse_riff_atrac3(raw).ok()?;
+                Some((at3(whole / frame), 2))
+            } else if raw.len() >= 2048 && raw.starts_with(&[0x00, 0x08, 0x00, 0x00]) {
+                let ch = match raw.get(264) {
+                    Some(&1) => 1,
+                    _ => 2,
+                };
+                let n = (raw.len() - 2048) / (212 * ch); // AEA auto uses a tail-zero frame
+                Some((n * 512 * ch * 2, ch))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args = parse_args();
+    let raw = fs::read(&args.input).map_err(|e| e.to_string())?;
+    let emit_wav = args.wav || args.mode == "auto";
+
+    // Header-first fast path for piped WAV: emit the WAV header with the length
+    // predicted from the input *before* decoding, so a piped consumer (e.g. a
+    // player's command-line decoder) can report the duration without first
+    // running a full decode.
+    if emit_wav && args.output == "-" {
+        if let Some((pcm_bytes, out_ch)) = predict_pcm_len(&raw, &args) {
+            let out = std::io::stdout();
+            let mut lock = out.lock();
+            lock.write_all(&wav_header(pcm_bytes, out_ch as u16, 44100))
+                .map_err(|e| e.to_string())?;
+            lock.flush().map_err(|e| e.to_string())?;
+            let (pcm, _) = decode_dispatch(&raw, &args)?;
+            debug_assert_eq!(pcm.len(), pcm_bytes, "predicted WAV length mismatch");
+            lock.write_all(&pcm).map_err(|e| e.to_string())?;
+            lock.flush().map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+    }
+
+    let (pcm, out_ch) = decode_dispatch(&raw, &args)?;
     let mut file_bytes = Vec::new();
     if emit_wav {
         file_bytes.extend_from_slice(&wav_header(pcm.len(), out_ch as u16, 44100));
     }
     file_bytes.extend_from_slice(&pcm);
     if args.output == "-" {
-        // Stream raw audio bytes to stdout (binary-safe, no text translation).
-        let stdout = std::io::stdout();
-        let mut lock = stdout.lock();
+        let out = std::io::stdout();
+        let mut lock = out.lock();
         lock.write_all(&file_bytes).map_err(|e| e.to_string())?;
         lock.flush().map_err(|e| e.to_string())?;
     } else {
